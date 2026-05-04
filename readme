@@ -1,0 +1,364 @@
+Confighud api http
+* architecture
+* fonctionnement interne
+* exécution
+* tests unitaires
+
+Tu peux le mettre dans :
+
+
+config_http/README.md
+
+# ConfigHub HTTP API
+
+Description
+
+`config_http` est le module REST API de **ConfigHub**.
+
+Son rôle est de permettre aux administrateurs et outils externes de :
+
+* consulter une configuration
+* modifier une configuration
+* supprimer une configuration
+* récupérer un namespace complet
+* vérifier l’état du service
+* notifier automatiquement les clients TCP après modification
+
+Cette API agit comme la **porte d’entrée administrative** du système.
+
+---
+
+# Objectif
+
+Éviter :
+
+* redéploiement manuel
+* modification directe des fichiers config
+* redémarrage des microservices
+
+Grâce à cette API :
+
+```text
+Admin → HTTP API → Config Store → TCP Broadcast → Clients
+```
+
+---
+
+# Architecture
+
+```text
+config_http/
+│
+├── src/
+│   ├── main.rs
+│   ├── handlers.rs
+│   ├── routes.rs
+│   ├── middleware.rs
+│   ├── models.rs
+│   ├── state.rs
+│
+└── Cargo.toml
+```
+
+---
+
+# Rôle de chaque fichier
+
+---
+
+## main.rs
+
+Responsable de :
+
+* démarrage serveur HTTP
+* configuration port
+* initialisation AppState
+* lancement Axum
+
+---
+
+## handlers.rs
+
+Contient la logique métier :
+
+* GET config
+* PUT config
+* DELETE config
+* GET namespace
+* health check
+
+---
+
+## routes.rs
+
+Déclare toutes les routes HTTP.
+
+---
+
+## middleware.rs
+
+Gestion :
+
+* API key authentication
+* sécurité
+* filtrage des requêtes
+
+---
+
+## models.rs
+
+Structures JSON :
+
+* requests
+* responses
+
+---
+
+## state.rs
+
+État global partagé :
+
+* ConfigStore
+* TCP Server
+
+---
+
+# Endpoints
+
+---
+
+## Health check
+
+```http
+GET /health
+```
+
+Réponse :
+
+```text
+ConfigHub OK
+```
+
+---
+
+# Get config
+
+```http
+GET /config/{namespace}/{key}
+```
+
+Exemple :
+
+```http
+GET /config/db/host
+```
+
+Réponse :
+
+```json
+"127.0.0.1"
+```
+
+---
+
+# Set config
+
+```http
+PUT /config/{namespace}/{key}
+```
+
+Body :
+
+```json
+"127.0.0.1"
+```
+
+Réponse :
+
+```json
+1
+```
+
+(version du store)
+
+---
+
+# Delete config
+
+```http
+DELETE /config/{namespace}/{key}
+```
+
+Réponse :
+
+```json
+2
+```
+
+---
+
+# Get namespace
+
+```http
+GET /config/{namespace}
+```
+
+Exemple :
+
+```http
+GET /config/db
+```
+
+Réponse :
+
+```json
+[
+  ["host", "127.0.0.1"],
+  ["port", "5432"]
+]
+```
+
+---
+
+# Fonctionnement interne
+
+Quand un admin fait :
+
+```text
+PUT /config/db/host
+
+
+## Étape 1
+
+API reçoit requête
+
+## Étape 2
+
+Validation payload
+
+
+## Étape 3
+
+Écriture dans ConfigStore
+
+
+## Étape 4
+
+
+## Étape 5
+
+Notification TCP
+
+notify_change()
+
+## Étape 6
+
+Clients reçoivent update
+
+---
+
+# Exécution
+
+Depuis la racine du projet :
+
+bash
+cargo run -p config_http
+
+
+## Résultat attendu
+
+Starting ConfigHub HTTP API...
+HTTP API running on http://127.0.0.1:8080
+
+
+# Tester avec curl
+
+
+## GET
+
+curl http://127.0.0.1:8080/config/db/host
+
+## PUT (Linux/Mac)
+
+```bash
+curl -X PUT http://127.0.0.1:8080/config/db/host \
+-H "Content-Type: application/json" \
+-d "\"127.0.0.1\""
+```
+
+---
+
+## PUT (PowerShell Windows)
+
+```powershell
+Invoke-RestMethod `
+-Method PUT `
+-Uri "http://127.0.0.1:8080/config/db/host" `
+-ContentType "application/json" `
+-Body '"127.0.0.1"'
+```
+
+---
+
+## DELETE
+
+```bash
+curl -X DELETE http://127.0.0.1:8080/config/db/host
+
+
+
+## Health
+
+```bash
+curl http://127.0.0.1:8080/health
+
+# Tests unitaires
+
+Créer :
+
+```text
+config_http/tests/api_tests.rs
+```
+
+---
+
+## Code test
+
+```rust
+use config_core::ConfigStore;
+
+#[test]
+fn test_store_insert() {
+    let store = ConfigStore::new();
+
+    let version = store.set(
+        "db",
+        "host",
+        "127.0.0.1".to_string()
+    );
+
+    assert_eq!(version, 1);
+
+    let result = store.get("db", "host");
+
+    assert_eq!(
+        result,
+        Some("127.0.0.1".to_string())
+    );
+}
+
+
+# Lancer tests
+
+
+bash
+cargo test -p config_http
+
+
+## Résultat attendu
+
+running 1 test
+test test_store_insert ... ok
+
+
+

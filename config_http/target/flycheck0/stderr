@@ -1,0 +1,14 @@
+    Updating crates.io index
+error: failed to get `config_core` as a dependency of package `config_http v0.1.0 (C:\Users\dell\confighub-partie4\partie 4 rust\config_http)`
+
+Caused by:
+  failed to load source for dependency `config_core`
+
+Caused by:
+  Unable to update C:\Users\dell\confighub-partie4\partie 4 rust\config_core
+
+Caused by:
+  failed to read `C:\Users\dell\confighub-partie4\partie 4 rust\config_core\Cargo.toml`
+
+Caused by:
+  Le chemin d’accès spécifié est introuvable. (os error 3)
